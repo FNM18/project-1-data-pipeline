@@ -1,0 +1,21 @@
+# Base image: lightweight Python with Java (Spark requires Java)
+FROM eclipse-temurin:17-jdk
+
+# Set working directory
+WORKDIR /app
+
+# Copy source code
+COPY spark_jobs/ /app/
+
+# Install Python dependencies
+RUN apt-get update && apt-get install -y python3 python3-pip && rm -rf /var/lib/apt/lists/*
+RUN pip3 install --no-cache-dir --break-system-packages pyspark pandas
+
+# Set environment variables (optional defaults)
+ENV RAW_ZONE=/data/raw_parquet/
+ENV PROCESSED_ZONE=/data/processed/
+ENV STAGE_NAME=Transformation
+
+# Entry point: run transform.py
+ENTRYPOINT ["python3", "transform.py"]
+

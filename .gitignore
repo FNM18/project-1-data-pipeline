@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+
+# Spark / Parquet
+data/raw_parquet/
+data/processed/
+data/features/aggregated/
+data/features/rolling/
+
+# OS
+.DS_Store
