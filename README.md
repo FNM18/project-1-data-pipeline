@@ -7,6 +7,7 @@ The pipeline follows a **multi-stage architecture** (ingest → transform → fe
 ---
 
 ## 🏗️ Architecture Overview
+```
 Raw CSV
 ↓
 [ Ingest Stage ]
@@ -22,7 +23,7 @@ Processed Parquet
 Rolling Features + Aggregated Features
 ↓
 Amazon S3 (s3a://)
-
+```
 
 
 ### Key Design Principles
@@ -34,6 +35,7 @@ Amazon S3 (s3a://)
 ---
 
 ## 📂 Project Structure
+```
 .
 ├── docker/
 │ ├── Dockerfile.ingest
@@ -56,8 +58,7 @@ Amazon S3 (s3a://)
 │ ├── pipeline.py
 │
 └── README.md
-
-
+```
 ---
 
 ## ⚙️ Pipeline Stages
@@ -98,29 +99,30 @@ The containers:
 docker build -t spark-ingest -f docker/Dockerfile.ingest .
 docker build -t spark-transform -f docker/Dockerfile.transform .
 docker build -t spark-features -f docker/Dockerfile.features .
-
+```
 ### 2️⃣ Run the Pipeline
+```
 python pipeline.py
-
+```
 
 ☁️ Amazon S3 Integration
 
 The feature stage supports writing output directly to S3 using s3a://.
 
-Required Environment Variables
-AWS_ACCESS_KEY_ID
-AWS_SECRET_ACCESS_KEY
-AWS_DEFAULT_REGION
+Required Environment Variables:
+* AWS_ACCESS_KEY_ID
+* AWS_SECRET_ACCESS_KEY
+* AWS_DEFAULT_REGION
 
-Example S3 Output Path
-s3a://my-company-data-pipeline/processed/
+Example S3 Output Path:
+* s3a://my-company-data-pipeline/processed/
 
 
 Spark automatically picks up AWS credentials from environment variables.
 
 
-🔍 Verifying S3 Output
-aws s3 ls s3://my-company-data-pipeline/ --recursive
+🔍 Verifying S3 Output:
+* aws s3 ls s3://my-company-data-pipeline/ --recursive
 
 🧠 Technologies Used
 
