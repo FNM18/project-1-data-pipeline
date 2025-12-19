@@ -3,16 +3,29 @@ from pyspark.sql.types import StructType, StructField, IntegerType, StringType, 
 from pyspark.sql.functions import col, avg , sum, min, max, count, when
 from pyspark.sql.window import Window
 
-import logging
+import logging,os, shutil
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 
 # ------------------ Spark Session ------------------
-def create_spark_session(app_name: str) -> SparkSession:
+def create_spark_session(stage_name: str, s3: bool = False) -> SparkSession:
     """
     Create and return a SparkSession with the given app name.
     """
-    return SparkSession.builder.appName(app_name).getOrCreate()
+    builder = SparkSession.builder.appName(stage_name)
+    
+    if s3:
+        # Get keys from environment
+        access_key = os.getenv("AWS_ACCESS_KEY_ID")
+        secret_key = os.getenv("AWS_SECRET_ACCESS_KEY")
+        
+        builder = builder \
+            .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem") \
+            .config("spark.hadoop.fs.s3a.access.key", access_key) \
+            .config("spark.hadoop.fs.s3a.secret.key", secret_key) \
+            .config("spark.hadoop.fs.s3a.endpoint", "s3.amazonaws.com")
+            
+    return builder.getOrCreate()
 
 # ------------------ Data Reading ------------------
 def read_raw_csv(spark: SparkSession, path: str) -> DataFrame:
@@ -41,6 +54,18 @@ def save_parquet_file(df: DataFrame, path: str) -> None:
     Save the DataFrame to a Parquet file, overwriting if exists.
     """
     logging.info(f"Writing DataFrame to Parquet at: {path}")
+    
+    # Fail-safe: Manually clear the directory if it's a local path
+    if path.startswith("/data"):
+        local_path = path
+        if os.path.exists(local_path):
+            try:
+                logging.info(f"Manually removing existing directory to avoid lock errors: {local_path}")
+                shutil.rmtree(local_path)
+            except Exception as e:
+                logging.warning(f"Could not manually remove {local_path}: {e}")
+
+    logging.info(f"Writing DataFrame...")
     df.write.parquet(path, mode="overwrite")
 
 
@@ -90,7 +115,7 @@ def get_aggregated_metrics(df: DataFrame) -> DataFrame:
     min_list = [min(f"metric{i}").alias(f"min_metric{i}") for i in range(1, 10)]
     max_list = [max(f"metric{i}").alias(f"max_metric{i}") for i in range(1, 10)]
     
-    df_agg = df.groupBy("device").agg(
+    df_agg = df.groupBy("device", "date").agg(
         *avg_list,
         sum("failure").alias("total_failures"),
         *min_list,

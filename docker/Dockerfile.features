@@ -1,21 +1,43 @@
-# Base image: lightweight Python with Java (Spark requires Java)
-FROM eclipse-temurin:17-jdk
+# 1. Use the official Spark base image
+FROM apache/spark:3.5.0
 
-# Set working directory
+# 2. Switch to root to install system tools and set permissions
+USER root
+
+# 3. Install Python, pip, and curl
+RUN apt-get update && \
+    apt-get install -y python3 python3-pip curl && \
+    pip3 install --no-cache-dir pyspark pandas boto3 && \
+    rm -rf /var/lib/apt/lists/*
+
+# 4. Download the Hadoop-S3 Connectors 
+# Spark 3.5.0 uses Hadoop 3.3.4. These JARs are placed in the default Spark jars folder.
+RUN curl -sL https://repo1.maven.org/maven2/org/apache/hadoop/hadoop-aws/3.3.4/hadoop-aws-3.3.4.jar -o /opt/spark/jars/hadoop-aws-3.3.4.jar && \
+    curl -sL https://repo1.maven.org/maven2/com/amazonaws/aws-java-sdk-bundle/1.12.262/aws-java-sdk-bundle-1.12.262.jar -o /opt/spark/jars/aws-java-sdk-bundle-1.12.262.jar
+
+# 5. Create the data directories Spark needs to write to
+# This ensures they exist before Spark tries to 'clear' them.
+RUN mkdir -p /data/processed /data/features/rolling /data/features/aggregated
+
+# 6. Copy your application code
 WORKDIR /app
-
-# Copy source code
 COPY spark_jobs/ /app/
 
-# Install Python dependencies
-RUN apt-get update && apt-get install -y python3 python3-pip && rm -rf /var/lib/apt/lists/*
-RUN pip3 install --no-cache-dir --break-system-packages pyspark pandas
+# 7. CRITICAL: Fix permissions
+# The Spark process runs as user 'spark' (UID 185). 
+# We must give this user ownership of both the app and the data folders.
+RUN chown -R spark:spark /app /data
 
-# Set environment variables (optional defaults)
+# 8. Switch back to the non-root 'spark' user
+USER spark
+
+# 9. Default Environment Variables
 ENV PROCESSED_ZONE=/data/processed/
 ENV ROLLING_PATH=/data/features/rolling/
 ENV AGG_PATH=/data/features/aggregated/
 ENV STAGE_NAME=Features
+ENV S3_BUCKET_PATH=s3a://my-company-data-pipeline/processed/
+ENV PARTITION_COL=date
 
-# Entry point: run features.py
+# 10. Run the features script
 ENTRYPOINT ["python3", "features.py"]

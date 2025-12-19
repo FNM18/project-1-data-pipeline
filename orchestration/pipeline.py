@@ -13,32 +13,39 @@ def run_stage(image_name: str, env_vars: dict = None) -> None:
     """
     logging.info(f"Starting stage: {image_name}")
 
-    # Docker-compatible path
     data_path = os.path.abspath("data").replace("\\", "/")
-    data_path = f'"{data_path}"'  # quote paths with spaces
+    data_path = f'"{data_path}"' 
 
     env_args = ""
     if env_vars:
         for k, v in env_vars.items():
             env_args += f"-e {k}={v} "
 
-    command = f'docker run --rm -v {data_path}:/data {env_args}{image_name}'
+    # ADD --user root HERE
+    # This allows the container to delete/overwrite files on the Windows mount
+    command = f'docker run --rm --user root -v {data_path}:/data {env_args}{image_name}'
+    
     logging.info(f"Running: {command}")
-
     result = subprocess.run(command, shell=True)
+    
     if result.returncode != 0:
         logging.error(f"Stage {image_name} failed!")
         raise RuntimeError(f"Stage {image_name} failed")
     logging.info(f"Stage {image_name} completed successfully.")
 
 def main():
-    # ------------------ Configurable Paths ------------------
+    # ------------------ Configurable Paths & AWS ------------------
     env_overrides = {
         "RAW_PATH": os.getenv("RAW_PATH", "/data/raw_csv/sensors.csv"),
         "RAW_ZONE": os.getenv("RAW_ZONE", "/data/raw_parquet/"),
         "PROCESSED_ZONE": os.getenv("PROCESSED_ZONE", "/data/processed/"),
         "ROLLING_PATH": os.getenv("ROLLING_PATH", "/data/features/rolling/"),
-        "AGG_PATH": os.getenv("AGG_PATH", "/data/features/aggregated/")
+        "AGG_PATH": os.getenv("AGG_PATH", "/data/features/aggregated/"),
+        # AWS credentials  
+        "AWS_ACCESS_KEY_ID": os.getenv("AWS_ACCESS_KEY_ID"),
+        "AWS_SECRET_ACCESS_KEY": os.getenv("AWS_SECRET_ACCESS_KEY"),
+        "S3_BUCKET_PATH": os.getenv("S3_BUCKET_PATH", "s3a://my-company-data-pipeline/processed/"),
+        "PARTITION_COL": os.getenv("PARTITION_COL", "date")   
     }
 
     logging.info("Pipeline configuration:")
